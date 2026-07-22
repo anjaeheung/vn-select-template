@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>대사 리더 템플릿 (캐릭터 선택형)</title>
+<style>
+  :root{--bg:#0c0e13;--panel:#151823;--line:#2a3040;--ink:#e9ecf2;--muted:#8b93a6;--gold:#ffd54a;}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:radial-gradient(130% 100% at 50% 0%,#171b27 0%,var(--bg) 60%);color:var(--ink);
+    font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;
+    display:flex;flex-direction:column;align-items:center;height:100%;overflow:hidden;}
+  #top{width:100%;max-width:720px;padding:12px 18px 8px;text-align:center}
+  #top h1{margin:0;font-size:16px;letter-spacing:4px;color:#dfe3ea;font-weight:700}
+  #top .sub{font-size:11.5px;color:var(--muted);margin-top:3px;letter-spacing:2px}
+  #select{flex:1;width:100%;max-width:640px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:10px 18px 30px;gap:16px;text-align:center}
+  #select .head{font-size:15px;color:#dfe3ea;font-weight:700;letter-spacing:1px}
+  #charGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%}
+  @media(max-width:460px){#charGrid{grid-template-columns:repeat(2,1fr)}}
+  .charBtn{background:#161b28;border:1px solid var(--line);border-left:4px solid #888;border-radius:12px;
+    padding:14px 8px;font-size:15px;font-weight:800;font-family:inherit;color:#eef1f6;cursor:pointer;transition:transform .06s}
+  .charBtn:hover{transform:translateY(-2px)}
+  #stage{display:none;width:100%;max-width:720px;flex:1;flex-direction:column;min-height:0;padding:0 14px 10px;cursor:pointer}
+  #log{flex:1;overflow-y:auto;padding:10px 4px 6px;display:flex;flex-direction:column;gap:12px;scroll-behavior:smooth}
+  .row{display:flex}.row.L{justify-content:flex-start}.row.R{justify-content:flex-end}.row.C{justify-content:center}
+  @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .narr{align-self:stretch;padding:4px 6px 4px 16px;border-left:3px solid rgba(139,147,166,.5);
+        color:#c6cdda;font-style:italic;line-height:1.78;font-size:15px;white-space:pre-wrap;animation:rise .22s ease}
+  .bubble{position:relative;max-width:82%;background:var(--panel);border:1px solid var(--line);
+          border-left:4px solid var(--line);border-radius:12px;padding:10px 14px;animation:rise .22s ease}
+  .row.R .bubble{border-left:1px solid var(--line);border-right:4px solid var(--line)}
+  .bubble.me{box-shadow:0 0 0 2px rgba(255,213,74,.10)}
+  .bubble .name{font-size:12px;font-weight:800;margin-bottom:3px}
+  .bubble .name .youtag{color:var(--gold);font-size:10px;margin-left:5px;letter-spacing:1px}
+  .bubble .txt{font-size:15px;line-height:1.65;color:#eef1f6;white-space:pre-wrap}
+  .divider{align-self:center;text-align:center;color:#9aa3b5;font-size:12.5px;font-weight:700;letter-spacing:2px;
+           margin:10px 0 2px;padding:7px 18px;border-top:1px solid #2e3445;border-bottom:1px solid #2e3445;animation:rise .22s ease}
+  #hint{height:22px;text-align:center;color:var(--muted);font-size:12px;padding-top:2px;user-select:none;animation:pulse 1.4s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:.4}50%{opacity:.9}}
+</style>
+</head>
+<body>
+  <div id="top"><h1 id="title"></h1><div class="sub" id="subtitle"></div></div>
+  <div id="select"><div class="head">당신의 캐릭터를 선택하세요</div><div id="charGrid"></div></div>
+  <div id="stage"><div id="log"></div><div id="hint">▼ 클릭하여 계속</div></div>
+
+<script>
+/* ============================================================================
+   ▼▼▼  여기만 고치면 됩니다  ▼▼▼
+   ============================================================================ */
+
+// 1) 제목
+const TITLE    = "나의 대본";
+const SUBTITLE = "";               // 부제 (없으면 "")
+
+// 2) 등장인물 — "이름" : { c:"색상" }
+//    색상은 아무 색이나 (예: "#ff6b6b" 빨강, "#5fb4ff" 파랑, "#7ee0c0" 초록,
+//    "#ffb45f" 주황, "#b88cff" 보라, "#ffd54a" 노랑, "#ff9ecf" 분홍 …)
+//    좌우 위치는 자동! → 플레이어가 고른 '본인 캐릭터'는 오른쪽, 나머지는 왼쪽.
+const SPK = {
+  "가온": { c:"#5fb4ff" },
+  "노아": { c:"#ff9ecf" },
+  "다인": { c:"#7ee0c0" },
+};
+
+// 3) 대본 — 위에서부터 순서대로 (화면 클릭 → 한 줄씩)
+//    · 나레이션      : { n:"..." }
+//    · 대사          : { s:"이름", t:"..." }
+//    · 장면 구분선    : { div:"..." }
+const STORY = [
+  { div:"《 오프닝 》" },
+  { n:"밤늦은 동아리방. 셋만 남아 있었다." },
+  { s:"가온", t:"…다들 왜 아직 안 갔어?" },
+  { s:"노아", t:"그거야 네가 할 말이 있다며?" },
+  { s:"다인", t:"난 그냥 궁금해서 남았지. 무슨 일인데?" },
+  { s:"가온", t:"사실은…… 어제 그 일 말이야." },
+  { n:"셋의 표정이 굳어졌다." },
+  { div:"— 계속 —" },
+];
+
+/* ============================================================================
+   ▲▲▲  여기까지만 고치면 됩니다  (아래는 엔진 — 안 건드려도 됨)  ▲▲▲
+   ============================================================================ */
+document.getElementById('title').textContent = TITLE;
+const sub=document.getElementById('subtitle'); sub.textContent = SUBTITLE || "";
+function spk(n){ return SPK[n] || { c:"#b8c0cc" }; }
+let MYCHAR=null;
+const log=document.getElementById('log'),stage=document.getElementById('stage'),hint=document.getElementById('hint');
+const selectEl=document.getElementById('select'),grid=document.getElementById('charGrid');
+let i=0,done=false;
+function el(t,a){const e=document.createElement(t);for(const k in a)e.setAttribute(k,a[k]);return e;}
+function add(n){log.appendChild(n);log.scrollTop=log.scrollHeight;}
+function narr(t){const d=el('div',{class:'narr'});d.appendChild(document.createTextNode(t));add(d);}
+function dlg(name,text){
+  const s=spk(name), me=(name===MYCHAR), side=me?'R':'L';   // 내 캐릭터 오른쪽, 나머지 왼쪽
+  const row=el('div',{class:'row '+side});
+  const b=el('div',{class:'bubble'+(me?' me':'')}); b.style.borderColor=s.c;
+  const nm=el('div',{class:'name'}); nm.style.color=s.c; nm.textContent=name;
+  if(me){ const yt=el('span',{class:'youtag'}); yt.textContent='(나)'; nm.appendChild(yt); }
+  const tx=el('div',{class:'txt'}); tx.textContent=text;
+  b.appendChild(nm); b.appendChild(tx); row.appendChild(b); add(row);
+}
+function dividerBox(t){const row=el('div',{class:'row C'});const d=el('div',{class:'divider'});d.textContent=t;row.appendChild(d);add(row);}
+function renderStep(s){ if(s.div!=null)dividerBox(s.div); else if(s.n!=null)narr(s.n); else dlg(s.s,s.t); }
+function advance(){
+  if(done)return;
+  if(i>=STORY.length){done=true;hint.style.display='none';return;}
+  renderStep(STORY[i]); i++;
+  if(i>=STORY.length){ done=true; hint.style.display='none'; }
+}
+Object.keys(SPK).forEach(name=>{
+  const b=el('button',{class:'charBtn'}); b.textContent=name;
+  b.style.borderLeftColor=SPK[name].c; b.style.color=SPK[name].c;
+  b.addEventListener('click',()=>{
+    MYCHAR=name;
+    sub.textContent=(SUBTITLE?SUBTITLE+' · ':'')+'당신 = '+name;
+    selectEl.style.display='none'; stage.style.display='flex'; advance();
+  });
+  grid.appendChild(b);
+});
+stage.addEventListener('click',e=>{if(e.target.closest('button'))return;advance();});
+</script>
+</body>
+</html>
